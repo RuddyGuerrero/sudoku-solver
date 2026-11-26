@@ -15,8 +15,8 @@ A Sudoku solver written in Python with a PyQt5 desktop interface. Type in a boar
 Requires Python 3.8 or newer.
 
 ```bash
-git clone https://github.com/RuddyGuerrero/Sudoku_Solver.git
-cd Sudoku_Solver
+git clone https://github.com/RuddyGuerrero/sudoku-solver.git
+cd sudoku-solver
 pip install -r requirements.txt
 ```
 
