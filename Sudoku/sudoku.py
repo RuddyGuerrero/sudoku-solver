@@ -106,12 +106,11 @@ def is_valid_board(board):
 
 def solve(board):
     """
-    Resuelve el tablero de sudoku mediante una implementación de backtracking.
-    Busca una celda vacía en el tablero, y luego intenta colocar números en esa
-    celda. Si encuentra un número que es válido, coloca el número en la celda y
-    llama recursivamente a la función solve para resolver el resto del tablero.
-    Si la llamada recursiva a solve devuelve un tablero resuelto, devuelve ese
-    tablero. Si no encuentra un número válido, retrocede y prueba otro número.
+    Resuelve el tablero de sudoku mediante backtracking.
+    En cada paso elige la celda vacía con menos números posibles (heurística
+    MRV, "minimum remaining values") y prueba esos números uno a uno. Si una
+    elección lleva a un callejón sin salida, la deshace y prueba la siguiente.
+    El tablero recibido se modifica en el lugar.
 
     Entrada:
         board (list of list of int): una matriz de 9x9 que representa el tablero de
@@ -122,24 +121,51 @@ def solve(board):
         resuelto, o None si el tablero no se puede resolver.
     """
 
-    # Encontrar la siguiente celda vacía en el tablero
-    empty = find_empty(board)
-    # Si no hay celdas vacías, se ha resuelto el tablero
-    if not empty:
-        return board
-    # Probar cada número del 1 al 9 en la celda vacía
-    for num in range(1, 10):
-        # Comprobar si el número es válido en la celda vacía
-        if is_valid_move(board, empty, num):
-            # Asignar el número a la celda vacía
-            board[empty[0]][empty[1]] = num
-            # Llamar recursivamente a solve() con el tablero actualizado
-            if solve(board) is not None:
-                return board
-            # Si solve() devuelve None, volver a asignar 0 a la celda vacía
-            board[empty[0]][empty[1]] = 0
-    # Si ningún número del 1 al 9 es válido en la celda vacía, devolver None
-    return None
+    # Conjuntos con los números ya usados en cada fila, columna y cuadrante
+    rows = [set() for _ in range(9)]
+    cols = [set() for _ in range(9)]
+    boxes = [set() for _ in range(9)]
+    empties = []
+    for i in range(9):
+        for j in range(9):
+            num = board[i][j]
+            if num == 0:
+                empties.append((i, j))
+            else:
+                rows[i].add(num)
+                cols[j].add(num)
+                boxes[(i // 3) * 3 + j // 3].add(num)
+
+    def candidates(i, j):
+        # Números que no aparecen en la fila, la columna ni el cuadrante de la celda
+        used = rows[i] | cols[j] | boxes[(i // 3) * 3 + j // 3]
+        return [n for n in range(1, 10) if n not in used]
+
+    def backtrack():
+        # Si no quedan celdas vacías, el tablero está resuelto
+        if not empties:
+            return True
+        # Elegir la celda con menos candidatos: así se descartan
+        # los caminos imposibles mucho antes que recorriendo en orden
+        best = min(range(len(empties)), key=lambda k: len(candidates(*empties[k])))
+        i, j = empties.pop(best)
+        b = (i // 3) * 3 + j // 3
+        for num in candidates(i, j):
+            board[i][j] = num
+            rows[i].add(num)
+            cols[j].add(num)
+            boxes[b].add(num)
+            if backtrack():
+                return True
+            # Deshacer la jugada y probar el siguiente candidato
+            rows[i].remove(num)
+            cols[j].remove(num)
+            boxes[b].remove(num)
+        board[i][j] = 0
+        empties.insert(best, (i, j))
+        return False
+
+    return board if backtrack() else None
 
 
 if __name__ == "__main__":
@@ -157,4 +183,8 @@ if __name__ == "__main__":
         [0, 8, 2, 0, 6, 4, 0, 0, 0],
     ]
 
-    # print_sudoku(solve(board))
+    solution = solve(board)
+    if solution is None:
+        print("El tablero no tiene solución.")
+    else:
+        print_sudoku(solution)

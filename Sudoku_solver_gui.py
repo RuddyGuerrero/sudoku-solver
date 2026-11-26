@@ -1,3 +1,4 @@
+import os
 import sys
 
 from PyQt5 import uic
@@ -10,14 +11,34 @@ from Sudoku import solve
 from Sudoku import is_valid_move
 from Sudoku import is_valid_board
 
+# Ruta absoluta del archivo .ui, para que la app funcione desde cualquier carpeta
+UI_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "GUI", "ui_sudoku_solver.ui")
+
+
+class SolverThread(QtCore.QThread):
+    """
+    Resuelve el tablero en un hilo aparte para que la ventana no se congele.
+    """
+
+    # Emite el tablero resuelto, o None si no tiene solución
+    finished_solving = QtCore.pyqtSignal(object)
+
+    def __init__(self, board):
+        super().__init__()
+        self.board = board
+
+    def run(self):
+        self.finished_solving.emit(solve(self.board))
+
 
 class MainWindow(QtWidgets.QDialog):
     def __init__(self):
         super(MainWindow, self).__init__()
         # Se carga la interfaz gráfica desde el archivo .ui
-        uic.loadUi("GUI/ui_sudoku_solver.ui", self)
+        uic.loadUi(UI_PATH, self)
         self.make_board()
         self.set_style()
+        self.solver_thread = None
 
         self.solve_button.clicked.connect(self.solve)
 
@@ -48,12 +69,16 @@ class MainWindow(QtWidgets.QDialog):
         Configura el estilo de los QLineEdit en el tablero.
         """
 
+        # Solo se aceptan los dígitos del 1 al 9
+        validator = QtGui.QRegExpValidator(QtCore.QRegExp("[1-9]"), self)
         for i in range(9):
             for j in range(9):
                 # Se centra el texto de la caja de texto
                 self.board[i][j].setAlignment(QtCore.Qt.AlignCenter)
                 # Se establece la longitud máxima de la entrada en 1
                 self.board[i][j].setMaxLength(1)
+                # Se impide escribir letras, el 0 u otros símbolos
+                self.board[i][j].setValidator(validator)
                 # Se conecta la señal textChanged al método check_number
                 self.board[i][j].textChanged.connect(lambda _, i=i, j=j: self.check_number(i, j))
     
@@ -116,15 +141,39 @@ class MainWindow(QtWidgets.QDialog):
         """
 
         board = self.get_board()
-        if is_valid_board(board):
-            solved_board = solve(board)
-            self.set_board(solved_board)
+        if not is_valid_board(board):
+            self.show_warning("El tablero ingresado no es válido.")
+            return
+        # Se desactiva el botón mientras se resuelve para evitar dobles clics
+        self.solve_button.setEnabled(False)
+        self.solver_thread = SolverThread(board)
+        self.solver_thread.finished_solving.connect(self.on_solved)
+        self.solver_thread.start()
+
+    def on_solved(self, solved_board):
+        """
+        Muestra el resultado cuando el hilo termina de resolver.
+
+        Entrada:
+            solved_board: El tablero resuelto, o None si no tiene solución.
+        """
+
+        self.solve_button.setEnabled(True)
+        if solved_board is None:
+            self.show_warning("El tablero ingresado no tiene solución.")
         else:
-            msg = QMessageBox()
-            msg.setIcon(QMessageBox.Warning)
-            msg.setText("El tablero ingresado no es válido.")
-            msg.setWindowTitle("Error")
-            msg.exec_()
+            self.set_board(solved_board)
+
+    def show_warning(self, text):
+        """
+        Muestra un mensaje de advertencia.
+        """
+
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Warning)
+        msg.setText(text)
+        msg.setWindowTitle("Error")
+        msg.exec_()
 
 def main():
     """
