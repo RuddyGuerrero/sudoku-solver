@@ -26,29 +26,6 @@ def print_sudoku(board):
         print()
 
 
-def find_empty(board):
-    """
-    Encuentra la posición de la próxima celda vacía en el tablero de sudoku.
-    
-    Entrada:
-        board (list of list of int): una matriz de 9x9 que representa el tablero
-        de sudoku.
-    
-    Salida:
-        tuple of int: una tupla que contiene las coordenadas de la próxima celda vacía 
-        (fila, columna), o None si no hay celdas vacías.
-    """
-
-    # Iterar a través de todas las celdas del tablero
-    for i in range(9):
-        for j in range(9):
-            # Si la celda actual está vacía, devolver su posición
-            if board[i][j] == 0:
-                return i, j
-    # Si no hay celdas vacías, devolver None
-    return None
-
-
 def is_valid_move(board, pos, num):
     """
     Verifica si un número es válido en una posición determinada del tablero de sudoku.
